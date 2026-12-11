@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 
 class Board
 {
@@ -8,6 +10,24 @@ class Board
         { 0, 3, 6 }, { 1, 4, 7 }, { 2, 5, 8 },
         { 0, 4, 8 }, { 2, 4, 6 }
     };
+
+    public string Id { get; private set; }
+
+    public Board(string id)
+    {
+        Id = id;
+    }
+
+    public List<int> EmptyPositions()
+    {
+        var positions = new List<int>();
+        for (int index = 0; index < cells.Length; index++)
+        {
+            if (cells[index] == '\0')
+                positions.Add(index + 1);
+        }
+        return positions;
+    }
 
     public void Display()
     {
@@ -46,39 +66,77 @@ class Board
     }
 }
 
-class Player
+abstract class Player
 {
+    public string Id { get; private set; }
     public char Symbol { get; private set; }
 
-    public Player(char symbol)
+    protected Player(string id, char symbol)
     {
+        Id = id;
         Symbol = symbol;
+    }
+
+    public abstract int ChooseMove(Board board);
+}
+
+class HumanPlayer : Player
+{
+    public HumanPlayer(string id, char symbol) : base(id, symbol) { }
+
+    public override int ChooseMove(Board board)
+    {
+        while (true)
+        {
+            Console.Write("Player {0}, choose a square (1-9): ", Symbol);
+            string input = Console.ReadLine();
+            if (input == null)
+                throw new EndOfStreamException();
+
+            int position;
+            if (int.TryParse(input, out position))
+                return position;
+
+            Console.WriteLine("Enter a number from 1 to 9.");
+        }
+    }
+}
+
+class ComputerPlayer : Player
+{
+    public ComputerPlayer(string id, char symbol) : base(id, symbol) { }
+
+    public override int ChooseMove(Board board)
+    {
+        List<int> empty = board.EmptyPositions();
+        int position = empty.Contains(5) ? 5 : empty[0];
+        Console.WriteLine("Computer {0} chooses {1}.", Symbol, position);
+        return position;
     }
 }
 
 class Game
 {
-    private readonly Board board = new Board();
-    private readonly Player[] players = { new Player('X'), new Player('O') };
+    private readonly Board board;
+    private readonly Player[] players;
+    public string Id { get; private set; }
+
+    public Game(string id, Player first, Player second)
+    {
+        Id = id;
+        board = new Board(id + "-board");
+        players = new Player[] { first, second };
+    }
 
     public void Play()
     {
         int current = 0;
+        Console.WriteLine("Game {0} | Board {1}", Id, board.Id);
         while (true)
         {
             board.Display();
             Player player = players[current];
-            Console.Write("Player {0}, choose a square (1-9): ", player.Symbol);
-            string input = Console.ReadLine();
-            if (input == null)
-                return;
-
-            int position;
-            if (!int.TryParse(input, out position))
-            {
-                Console.WriteLine("Enter a number from 1 to 9.");
-                continue;
-            }
+            int position = player.ChooseMove(board);
 
             if (!board.Place(position, player.Symbol))
             {
@@ -106,6 +164,25 @@ class Game
 
     static void Main()
     {
-        new Game().Play();
+        string mode;
+        do
+        {
+            Console.Write("1. Two players | 2. Play the computer: ");
+            string input = Console.ReadLine();
+            if (input == null)
+                return;
+            mode = input.Trim();
+        } while (mode != "1" && mode != "2");
+
+        Player opponent = mode == "1"
+            ? (Player)new HumanPlayer("P2", 'O')
+            : new ComputerPlayer("P2", 'O');
+        try
+        {
+            new Game("G1", new HumanPlayer("P1", 'X'), opponent).Play();
+        }
+        catch (EndOfStreamException)
+        {
+        }
     }
 }
